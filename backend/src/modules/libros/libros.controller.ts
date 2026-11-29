@@ -1,5 +1,5 @@
 import { type Request, type Response } from "express";
-import { actualizarLibro, crearLibro, eliminarLibro, obtenerLibroPOrId, obtenerTodosLibros } from "./libros.service.js";
+import { actualizarLibro, crearLibro, eliminarLibro, marcarFavoritoLibro, obtenerLibroPOrId, obtenerTodosLibros } from "./libros.service.js";
 import { errorResponse, successResponse } from "../../utils/response.utils.js";
 import { AppError, IdMalFormado } from "../../utils/erroresPersonalizados.js";
 
@@ -90,7 +90,7 @@ export const LibrosController = {
             pagina_actual,
             segundo_actual,
             resena,
-            portada_url
+            portada_url,
         } = req.body
 
         const nuevoLibro = await crearLibro({
@@ -171,6 +171,18 @@ export const LibrosController = {
         const libroPorEliminar = await eliminarLibro(idValidado)
         return res.status(200).json(successResponse(libroPorEliminar, "Se eliminó el libro exitosamente."));
 
-    }
+    },
 
+    async marcarFavoritoLibro(req: Request, res: Response) {
+        const { id } = req.params
+        const idValidado = validarNumero(id)
+
+        if (typeof idValidado === "undefined") {
+            throw new IdMalFormado(mensajeId)
+        }
+
+        const libroFavorito = await marcarFavoritoLibro(idValidado)
+        return res.status(200).json(successResponse(libroFavorito, "Libro Actualizado."));
+
+    }
 }

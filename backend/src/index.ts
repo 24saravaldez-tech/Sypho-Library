@@ -6,6 +6,10 @@ import { CategoriasRouter } from "./modules/categorias/categorias.routes.js";
 import { prisma } from "./lib/prisma.js";
 
 const app = express()
+// src/app.ts
+import cors from 'cors';
+
+app.use(cors({ origin: 'http://localhost:5173' }));
 
 //app.use(process.env.PORT || "http://localhost:5173")
 app.use(express.json({ limit: "1mb" }))

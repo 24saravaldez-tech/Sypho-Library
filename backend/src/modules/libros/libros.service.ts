@@ -1,8 +1,8 @@
-import type { EstadoLectura, Prisma } from "../../../generated/prisma/client.js"
+import { Prisma, type EstadoLectura } from "../../../generated/prisma/client.js"
 import { prisma } from "../../lib/prisma.js"
 import { ErrorDuplicado, ErrorNoEncontrado, IdMalFormado } from "../../utils/erroresPersonalizados.js"
 import { librosDTO, librosFormateados } from "./libros.dto.js"
-
+import type { SeguimientoLibro, DatosCrearLibro, FiltrosLibros } from "./libros.types.js"
 //Aprovechando el curso de Platzi y que por mensa hice mas trabajo del que debia,
 //aplicare una interface para usar query en lugar de hacer un get 
 //por cada tipo de filtro que deseo aplicar, para que no se alargue 
@@ -13,51 +13,6 @@ import { librosDTO, librosFormateados } from "./libros.dto.js"
 //No quiero perderlas, asi que, al finalizar el proyecto, 
 //actualizare main con los cambios de develop pero 
 //limpios de todos mis comentarios y dejandolo solo con la logica :3 
-
-
-export type SeguimientoLibro = {
-    tipo_lectura_id?: number
-    estado?: EstadoLectura
-    inicio_lectura?: Date | null
-    fin_lectura?: Date | null
-    calificacion?: number | null
-    pagina_actual?: number | null
-    segundo_actual?: number | null
-    resena?: string | null
-    portada_url?: string | null
-}
-
-export type DatosCrearLibro = {
-    titulo: string
-    anio: number
-    descripcion: string | null
-    autor_id: number
-    categoria_id: number
-} & SeguimientoLibro
-
-
-
-// FiltrosLibros es un tipo o INTERFACE que es la descripcion de como deber ser un objeto en concreto. 
-// Y aqui se pueden marcar campos como opcionales
-export type FiltrosLibros = {
-    titulo?: string | undefined
-    autor?: string | undefined
-    categoria_id?: number | undefined
-    tipo_lectura_id?: number | undefined
-    estado?: EstadoLectura | undefined
-    anio?: number | undefined
-    anioMin?: number | undefined
-    anioMax?: number | undefined
-    ordenarPor: "titulo" | "categoria_id" | "anio" //para que no se permitan otros campos de filtros que no sean titulo o anio
-    //una cosilla interesante de titulo | anio: se le llama 'union de textos exactos'
-    orden: "asc" | "desc" //la misma vaina de arriba
-    pagina: number
-    limite: number
-} //que declare desde titulo hasta anio como opcionales. Desde ordenar para
-//limite se manejaran por default pero desde el controlador 
-// para que typescript no me haga tanto quilombo aqui :)
-
-
 
 // La funking fk tambien hace de guardaespaldas en postgress. Esto sirve para dar un error entendible
 // antes de intentar guardar un libro con un autor o categoria que no existe. Osease, que comprueba que la relacion
@@ -99,7 +54,7 @@ const comprobarRelaciones = async (
 
 
 export const obtenerTodosLibros = async (
-    filtros: FiltrosLibros //todo lo que vayan a pasar cuando sea llamada en el controllador va a pasar a ser tipada por los filtros
+    filtros: FiltrosLibros
 ) => {
     const {
         titulo,
@@ -279,7 +234,7 @@ export const crearLibro = async (
         pagina_actual,
         segundo_actual,
         resena,
-        portada_url
+        portada_url,
     } = datos
 
 
@@ -385,4 +340,21 @@ export const eliminarLibro = async (id: number) => {
 }
 
 
+//tuve que crear un  nuevo enpoint por la cuestion del favorito, ya que para haberlo planeado bien, no pense en esto.
 
+export const marcarFavoritoLibro = async (id: number) => {
+    const buscarLibro = await obtenerLibroPOrId(id)
+
+    if (buscarLibro === null) {
+        throw new ErrorNoEncontrado("No se encontró el libro que desea marcar o desmarcar como favorito.")
+    }
+
+    const libroFavorito = await prisma.libro.update({
+        where: {id: id},
+        data: {
+            favorito: !buscarLibro.favorito
+        }
+    })
+
+    return libroFavorito
+}

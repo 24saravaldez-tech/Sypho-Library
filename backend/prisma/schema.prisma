@@ -28,8 +28,6 @@ model libro {
   autor_id        Int
   categoria_id    Int
   tipo_lectura_id Int // CAMBIO: obligatorio (antes Int?)
-
-  // --- Seguimiento de lectura ---
   estado         EstadoLectura @default(PENDIENTE) // CAMBIO: obligatorio (antes EstadoLectura?)
   inicio_lectura DateTime?     @db.Date
   fin_lectura    DateTime?     @db.Date
@@ -38,10 +36,9 @@ model libro {
   segundo_actual Int? // AUDIOLIBRO
   resena         String?       @db.Text
   portada_url    String?       @db.VarChar(2048)
-
-  // --- Control ---
-  creado_en      DateTime @default(now()) @db.Timestamptz(3) // CAMBIO: obligatorio (antes DateTime?)
-  actualizado_en DateTime @default(now()) @updatedAt @db.Timestamptz(3) // CAMBIO: obligatorio, con valor inicial
+  creado_en      DateTime @default(now()) @db.Timestamptz(3) 
+  actualizado_en DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  favorito Boolean @default(false)
 
   autor        autor        @relation(fields: [autor_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_autor_id")
   categoria    categoria    @relation(fields: [categoria_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_categoria_id")
@@ -58,8 +55,6 @@ enum EstadoLectura {
   TERMINADO
   ABANDONADO
 }
-
-// Es un catalogo: se consulta, pero no se borra ni se cambia desde el crudo.
 
 model tipo_lectura {
   id     Int @id @default(autoincrement())

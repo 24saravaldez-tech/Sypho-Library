@@ -7,6 +7,7 @@ LibrosRouter.get('/all', LibrosController.obtenerTodosLibros)
 LibrosRouter.get('/:id', LibrosController.obtenerLibroPOrId)
 LibrosRouter.post('/new', LibrosController.crearLibro)
 LibrosRouter.put('/update/:id', LibrosController.actualizarLibro)
+LibrosRouter.patch('/favorite/:id', LibrosController.marcarFavoritoLibro)
 LibrosRouter.delete('/delete/:id', LibrosController.eliminarLibro)
 
 export { LibrosRouter }

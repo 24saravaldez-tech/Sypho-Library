@@ -1,35 +1,4 @@
-type formatoParaLibro = {
-    id: number,
-    titulo: string,
-    descripcion?: string | null,
-    tipo_lectura_id: number,
-    estado: string,
-    inicio_lectura: string | null,
-    fin_lectura: string | null,
-    calificacion: number | null,
-    pagina_actual: number | null,
-    segundo_actual?: number | null,
-    resena?: string | null,
-    portada_url?: string | null,
-    creado_en: string,
-    autor_nombre: string,
-    autor_detalles?: string | null,
-    categoria_nombre: string,
-    tipo_lectura_nombre: string
-}
-
-type formatoParaAutor = {
-    nombre: string,
-    detalles?: string | null
-}
-
-type formatoParaCategoria = {
-    nombre: string
-}
-
-type formatoParaTipoLectura = {
-    nombre: string
-}
+import type { formatoParaLibro, formatoParaAutor, formatoParaCategoria, formatoParaTipoLectura } from "./libros.types.js";
 
 // const librosDTO = (libro: object) =>{
 //     formatoParaLibro.id = libro.id
@@ -44,6 +13,7 @@ const librosDTO = (libro: {
     descripcion?: string | null,
     tipo_lectura_id: number,
     estado: string,
+    anio: number,
     // Prisma entrega Date, no string. Y si aun no hay lectura, puede venir null.
     // La entrada describe lo que viene de la base; el DTO describe lo que sale.
     inicio_lectura: Date | null,
@@ -54,12 +24,10 @@ const librosDTO = (libro: {
     resena?: string | null,
     portada_url?: string | null,
     creado_en: Date,
-    // autor: object,
-    // categoria: object,
-    // tipo_lectura: object
     autor: formatoParaAutor,
     categoria: formatoParaCategoria,
-    tipo_lectura: formatoParaTipoLectura
+    tipo_lectura: formatoParaTipoLectura,
+    favorito: boolean;
 }) => {
 
     const libroFormateado: formatoParaLibro = {
@@ -68,6 +36,7 @@ const librosDTO = (libro: {
         descripcion: libro.descripcion ? libro.descripcion : null,
         tipo_lectura_id: libro.tipo_lectura_id,
         estado: libro.estado,
+        anio: libro.anio,
         inicio_lectura: libro.inicio_lectura ? libro.inicio_lectura.toISOString().slice(0, 10) : null,
         fin_lectura: libro.fin_lectura ? libro.fin_lectura.toISOString().slice(0, 10) : null,
         calificacion: libro.calificacion,
@@ -82,7 +51,8 @@ const librosDTO = (libro: {
         autor_nombre: libro.autor.nombre,
         autor_detalles: libro.autor.detalles ? libro.autor.detalles : null,
         categoria_nombre: libro.categoria.nombre,
-        tipo_lectura_nombre: libro.tipo_lectura.nombre
+        tipo_lectura_nombre: libro.tipo_lectura.nombre,
+        favorito: libro.favorito
     }
 
     return libroFormateado
