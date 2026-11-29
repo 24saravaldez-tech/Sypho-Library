@@ -6,23 +6,41 @@ import {
   CheckCheck,
   Leaf,
 } from "lucide-react";
-import { useLibrary } from "@/context/LibraryContext";
+//import { useLibrary } from "@/context/LibraryContext";
 import { BookCollection } from "@/components/books/BookCollection";
 import { ContinueReading } from "@/features/ReadingNow/ContinueReading";
-export function AllBooks({
-  onSelect,
-  onReadingNow,
-}: {
+import { useGetAllBooksQuery } from "./api/allBooksApi";
+
+export function AllBooks({ onSelect, onReadingNow }: {
   onSelect: (id: number) => void;
   onReadingNow: () => void;
 }) {
-  const { books } = useLibrary();
-  const reading = books.filter((b) => b.status === "Leyendo");
-  const finished = books.filter((b) => b.status === "Terminado").length;
-  const rated = books.filter((b) => b.rating > 0);
-  const average = rated.length
-    ? (rated.reduce((sum, b) => sum + b.rating, 0) / rated.length).toFixed(1)
+  // const { books } = useLibrary();
+  const {
+    data: books = [],
+    isLoading,
+    isError,
+  } = useGetAllBooksQuery();
+
+  if (isLoading) return <p>Cargando libros…</p>;
+  if (isError) return <p>No se pudieron cargar los libros.</p>;
+  // const reading = books
+  //  const reading = books.filter((b) => b.estado === "Leyendo");
+
+  //const finished = books
+  const finished = books.filter((b) => b.estado === "TERMINADO").length;
+
+  // const rated = books
+  const rated = books.filter((b) => b.calificacion > 0);
+
+  const average = books.length
+    ? (rated.reduce((sum, b) => sum + b.calificacion, 0) / rated.length).toFixed(1)
     : "—";
+
+  //  const average = rated.length
+  // ? (rated.reduce((sum, b) => sum + b.rating, 0) / rated.length).toFixed(1)
+  // : "—";
+  console.log(books)
   return (
     <>
       {" "}
@@ -88,7 +106,7 @@ export function AllBooks({
           {
             icon: BookOpen,
             label: "Leyendo ahora",
-            value: reading.length,
+            value: 0,
             note: "aventuras en progreso",
           },
           {

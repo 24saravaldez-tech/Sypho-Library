@@ -14,40 +14,45 @@ import { Button } from "@/components/ui/button";
 import { BookCover } from "@/components/BookCover";
 import { Stars } from "@/components/books/Stars";
 import { useState } from "react";
-import type { Book } from "@/data/demo";
-import { useLibrary } from "@/context/LibraryContext";
+//import type { Book } from "@/data/demo";
+//import { useLibrary } from "@/context/LibraryContext";
+import type { Libro } from "@/api/api.types";
+import type { LucideIcon } from "lucide-react";
 export function BookCollection({
   books,
   title = "Tus historias",
   onSelect,
 }: {
-  books: Book[];
+  books: Libro[];
   title?: string;
   onSelect: (id: number) => void;
 }) {
-  const { updateBook } = useLibrary();
+ // const { updateBook } = useLibrary();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("Todos");
   const [sort, setSort] = useState("recent");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
-  const formatIcons = {
-    Físico: BookMarked,
-    Ebook: Tablet,
-    Audiolibro: Headphones,
-  };
+
+
+const formatIcons: Record<string, LucideIcon | undefined> = {
+  Físico: BookMarked,
+  Digital: Tablet,
+  Audiolibro: Headphones,
+};
+
   const filtered = books
     .filter(
       (b) =>
-        (status === "Todos" || b.status === status) &&
-        `${b.title} ${b.author}`
+        (status === "Todos" || b.estado === status) &&
+        `${b.titulo} ${b.autor_nombre}`
           .toLocaleLowerCase()
           .includes(query.toLocaleLowerCase()),
     )
     .sort((a, b) =>
       sort === "az"
-        ? a.title.localeCompare(b.title, "es")
+        ? a.autor_nombre.localeCompare(b.autor_nombre, "es")
         : sort === "rating"
-          ? b.rating - a.rating
+          ? b.calificacion - a.calificacion
           : b.id - a.id,
     );
   return (
@@ -133,18 +138,18 @@ export function BookCollection({
       {filtered.length ? (
         <div className={`book-grid ${layout === "list" ? "book-list" : ""}`}>
           {filtered.map((book) => {
-            const Icon = formatIcons[book.format];
+            const Icon = formatIcons[book.tipo_lectura_nombre] ?? BookMarked;
             return (
               <article className="book-card" key={book.id}>
                 <div className="book-cover-wrap">
                   <button
                     className="cover-open"
                     onClick={() => onSelect(book.id)}
-                    aria-label={`Ver ${book.title}`}
+                    aria-label={`Ver ${book.titulo}`}
                   >
                     <BookCover book={book} />
                   </button>
-                  <button
+                  {/* <button
                     className={`favorite-button ${book.favorite ? "is-favorite" : ""}`}
                     aria-label={`${book.favorite ? "Quitar de" : "Añadir a"} favoritos: ${book.title}`}
                     aria-pressed={book.favorite}
@@ -158,33 +163,33 @@ export function BookCollection({
                       size={16}
                       fill={book.favorite ? "currentColor" : "none"}
                     />
-                  </button>
+                  </button> */}
                   <span className="format-badge">
                     <Icon size={12} />
-                    {book.format}
+                    {book.tipo_lectura_nombre}
                   </span>
                 </div>
                 <div className="book-info">
                   <span
-                    className={`status-badge status-${book.status.toLowerCase()}`}
+                    className={`status-badge status-${book.estado.toLowerCase()}`}
                   >
                     <i />
-                    {book.status}
+                    {book.estado}
                   </span>
                   <button
                     className="book-title-button"
                     onClick={() => onSelect(book.id)}
                   >
-                    <h3>{book.title}</h3>
+                    <h3>{book.titulo}</h3>
                   </button>
-                  <p>{book.author}</p>
+                  <p>{book.autor_nombre}</p>
                   <div className="book-card-bottom">
-                    {book.rating > 0 ? (
-                      <Stars value={book.rating} />
+                    {book.calificacion > 0 ? (
+                      <Stars value={book.calificacion} />
                     ) : (
                       <span className="unrated">Aún sin calificar</span>
                     )}
-                    <span>{book.genre}</span>
+                    <span>{book.categoria_nombre}</span>
                   </div>
                 </div>
               </article>
