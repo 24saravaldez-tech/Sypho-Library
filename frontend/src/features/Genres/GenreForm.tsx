@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "@/api/pagination";
 import { useState, type FormEvent } from "react";
 import { Plus, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,8 @@ function GenreFields({
 }) {
   const { addGenre, notify } = useLibrary();
   const [error, setError] = useState("");
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [saving, setSaving] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name")).trim();
@@ -44,14 +46,17 @@ function GenreFields({
       setError("Escribe el nombre del género literario.");
       return;
     }
-    const genre = addGenre(name, String(data.get("description")));
-    if (!genre) {
-      setError("Este género ya está en tu catálogo.");
-      return;
+    setSaving(true);
+    try {
+      const genre = await addGenre(name);
+      onCreated?.(genre);
+      onClose();
+      notify(`Género añadido: ${genre.name}.`);
+    } catch (error) {
+      setError(apiErrorMessage(error));
+    } finally {
+      setSaving(false);
     }
-    onCreated?.(genre);
-    onClose();
-    notify(`Género añadido: ${genre.name}.`);
   }
   return (
     <form className="reading-form" onSubmit={submit}>
@@ -70,28 +75,19 @@ function GenreFields({
           onChange={() => setError("")}
         />
       </label>
-      <label>
-        Descripción <span className="optional">(opcional)</span>
-        <textarea
-          name="description"
-          rows={4}
-          placeholder="¿Qué tipo de historias encontrarás aquí?"
-          maxLength={1000}
-        />
-      </label>
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
       <p className="form-hint">
-        Disponible en esta sesión y en el formulario de nueva lectura.
+        Disponible en tu catálogo y en el formulario de nueva lectura.
       </p>
       <div className="dialog-actions">
         <Button type="button" variant="ghost" onClick={onClose}>
           Cancelar
         </Button>
-        <Button type="submit">
+        <Button type="submit" disabled={saving}>
           <Plus size={17} /> Guardar género
         </Button>
       </div>

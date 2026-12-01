@@ -43,9 +43,9 @@ export function LibraryLayout({
   children: ReactNode;
 }) {
   const [mobileNav, setMobileNav] = useState(false);
-  const { books } = useLibrary();
+  const { resumen } = useLibrary();
   const { theme: currentTheme, openAppearance } = useAppearance();
-  const finished = books.filter((b) => b.status === "Terminado").length;
+  const finished = resumen.terminados;
   function navigate(label: string) {
     onNavigate(label);
     setMobileNav(false);
@@ -102,10 +102,10 @@ export function LibraryLayout({
                 ) && (
                   <small>
                     {label === "Mis lecturas"
-                      ? books.length
+                      ? resumen.total
                       : label === "Leyendo ahora"
-                        ? books.filter((b) => b.status === "Leyendo").length
-                        : books.filter((b) => b.favorite).length}
+                        ? resumen.leyendo
+                        : resumen.favoritos}
                   </small>
                 )}
               </button>

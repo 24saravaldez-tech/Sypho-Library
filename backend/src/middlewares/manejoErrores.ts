@@ -13,6 +13,10 @@ export const manejarErrores = (
         return next(error)
     }
 
+    if (typeof error === "object" && error !== null && "type" in error && error.type === "entity.too.large") {
+        return res.status(413).json(errorResponse("La imagen no puede superar los 5 MB."))
+    }
+
     //personalizado
     if (error instanceof AppError) {
         return res.status(error.statusCode).json(errorResponse(error))

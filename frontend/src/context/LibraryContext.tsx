@@ -1,107 +1,107 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
-import { initialBooks, type Book } from "@/data/demo";
 import type { Author } from "@/features/Authors/model";
 import type { Genre } from "@/features/Genres/model";
-import { normalizeName } from "@/lib/catalog";
+import type { DatosLibro, Libro, RegistroLibro, TipoLectura, ResumenLibros } from "@/api/api.types";
+import { apiErrorMessage } from "@/api/pagination";
+import {
+  useCreateBookMutation, useGetAllBooksQuery, useToggleBookFavoriteMutation,
+  useUpdateBookMutation,
+} from "@/features/Services/BooksApi/BooksApi";
+import {
+  useCreateCategoryMutation, useGetCategoriesQuery,
+} from "@/features/Services/CategoriesApi/CategoresApi";
+import { useCreateAuthorMutation, useGetAuthorsQuery } from "@/features/Services/AuthosApi/AuthosApi";
+import { useGetReadingTypesQuery } from "@/features/Services/ReadingTypesApi/ReadingTypesApi";
 
 type LibraryContextValue = {
-  books: Book[];
+  books: Libro[];
+  resumen: ResumenLibros;
   authors: Author[];
   genres: Genre[];
-  addBook: (book: Omit<Book, "id">) => void;
-  updateBook: (id: number, values: Partial<Book>) => void;
-  addAuthor: (name: string, biography: string) => Author | undefined;
-  addGenre: (name: string, description: string) => Genre | undefined;
+  readingTypes: TipoLectura[];
+  isLoading: boolean;
+  isError: boolean;
+  addBook: (book: DatosLibro, favorite?: boolean) => Promise<RegistroLibro>;
+  updateBook: (book: Libro, values: Partial<DatosLibro>) => Promise<void>;
+  toggleFavorite: (id: number) => Promise<void>;
+  addAuthor: (name: string, biography: string) => Promise<Author>;
+  addGenre: (name: string) => Promise<Genre>;
   notify: (message: string) => void;
 };
 const LibraryContext = createContext<LibraryContextValue | null>(null);
 export function LibraryProvider({ children }: { children: ReactNode }) {
-  const [books, setBooks] = useState(initialBooks);
-  const [authors, setAuthors] = useState<Author[]>(() =>
-    [...new Set(initialBooks.map((b) => b.author))].map((name, i) => ({
-      id: `author-${i}`,
-      name,
-      biography: "",
-    })),
-  );
-  const [genres, setGenres] = useState<Genre[]>(() =>
-    [...new Set([...initialBooks.map((b) => b.genre), "Otro"])].map(
-      (name, i) => ({ id: `genre-${i}`, name, description: "" }),
-    ),
-  );
+  const bookQuery = useGetAllBooksQuery();
+  const authorQuery = useGetAuthorsQuery();
+  const categoryQuery = useGetCategoriesQuery();
+  const typeQuery = useGetReadingTypesQuery();
+  const books = bookQuery.data?.libros ?? [];
+  const authors = (authorQuery.data ?? []).map((a) => ({
+    id: String(a.id), name: a.nombre, biography: a.detalles ?? "", bookCount: a.libro?.length ?? 0,
+  }));
+  const genres = (categoryQuery.data ?? []).map((g) => ({
+    id: String(g.id), name: g.nombre, description: "", bookCount: g._count?.libro ?? 0,
+  }));
+  const [createBook] = useCreateBookMutation();
+  const [saveBook] = useUpdateBookMutation();
+  const [favoriteBook] = useToggleBookFavoriteMutation();
+  const [createAuthor] = useCreateAuthorMutation();
+  const [createCategory] = useCreateCategoryMutation();
   const [notice, notify] = useState("");
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => notify(""), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
-  function addAuthor(name: string, biography: string) {
-    const clean = name.trim().replace(/\s+/g, " ");
-    if (
-      !clean ||
-      authors.some((a) => normalizeName(a.name) === normalizeName(clean))
-    )
-      return;
-    const author = {
-      id: crypto.randomUUID(),
-      name: clean,
-      biography: biography.trim(),
-    };
-    setAuthors((current) => [...current, author]);
-    return author;
+
+  async function addAuthor(name: string, biography: string): Promise<Author> {
+    const author = await createAuthor({
+      nombre: name.trim(), descripcion: biography.trim() || null,
+    }).unwrap();
+    return { id: String(author.id), name: author.nombre, biography: author.detalles ?? "" };
   }
-  function addGenre(name: string, description: string) {
-    const clean = name.trim().replace(/\s+/g, " ");
-    if (
-      !clean ||
-      genres.some((g) => normalizeName(g.name) === normalizeName(clean))
-    )
-      return;
-    const genre = {
-      id: crypto.randomUUID(),
-      name: clean,
-      description: description.trim(),
-    };
-    setGenres((current) => [...current, genre]);
-    return genre;
+  async function addGenre(name: string): Promise<Genre> {
+    const genre = await createCategory({ nombre: name.trim() }).unwrap();
+    return { id: String(genre.id), name: genre.nombre, description: "" };
+  }
+  async function addBook(body: DatosLibro, favorite = false) {
+    const book = await createBook(body).unwrap();
+    if (favorite) {
+      try {
+        await favoriteBook(book.id).unwrap();
+      } catch (error) {
+        notify(`Libro guardado; no se pudo marcar como favorito: ${apiErrorMessage(error)}`);
+      }
+    }
+    return book;
+  }
+  async function updateBook(book: Libro, values: Partial<DatosLibro>) {
+    await saveBook({
+      id: book.id,
+      body: {
+        titulo: book.titulo, anio: book.anio, descripcion: book.descripcion ?? null,
+        autor_id: book.autor_id, categoria_id: book.categoria_id,
+        ...values,
+      },
+    }).unwrap();
+  }
+  async function toggleFavorite(id: number) {
+    await favoriteBook(id).unwrap();
   }
   return (
-    <LibraryContext.Provider
-      value={{
-        books,
-        authors,
-        genres,
-        addBook: (book) =>
-          setBooks((current) => [
-            ...current,
-            { ...book, id: Math.max(0, ...current.map((b) => b.id)) + 1 },
-          ]),
-        updateBook: (id, values) =>
-          setBooks((current) =>
-            current.map((b) => (b.id === id ? { ...b, ...values } : b)),
-          ),
-        addAuthor,
-        addGenre,
-        notify,
-      }}
-    >
+    <LibraryContext.Provider value={{
+      books, resumen: bookQuery.data?.resumen ?? { total: 0, leyendo: 0, terminados: 0, favoritos: 0, calificacionMedia: null },
+      authors, genres, readingTypes: typeQuery.data ?? [],
+      isLoading: [bookQuery, authorQuery, categoryQuery, typeQuery].some((q) => q.isLoading),
+      isError: [bookQuery, authorQuery, categoryQuery, typeQuery].some((q) => q.isError),
+      addBook, updateBook, toggleFavorite, addAuthor, addGenre, notify,
+    }}>
       {children}
       {notice && (
         <div className="toast" role="status">
           <Check size={18} />
           {notice}
-          <button
-            className="icon-button"
-            aria-label="Cerrar aviso"
-            onClick={() => notify("")}
-          >
+          <button className="icon-button" aria-label="Cerrar aviso" onClick={() => notify("")}>
             <X size={16} />
           </button>
         </div>

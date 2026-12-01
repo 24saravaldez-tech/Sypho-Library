@@ -1,6 +1,6 @@
 import { BookOpen } from "lucide-react";
 import { BookCover } from "@/components/BookCover";
-import { useLibrary } from "@/context/LibraryContext";
+import { useGetAllBooksQuery } from "@/features/Services/BooksApi/BooksApi";
 export function ContinueReading({
   onSelect,
   onViewAll,
@@ -8,14 +8,14 @@ export function ContinueReading({
   onSelect: (id: number) => void;
   onViewAll: () => void;
 }) {
-  const { books } = useLibrary();
-  const reading = books.filter((b) => b.status === "Leyendo");
+  const { data } = useGetAllBooksQuery({ estado: "EN_CURSO", pagina: 1, limite: 2 });
+  const reading = data?.libros ?? [];
   if (!reading.length) return null;
   return (
     <section className="currently-section">
       <div className="section-heading">
         <h2>
-          Entre tus manos <span>{reading.length}</span>
+          Entre tus manos <span>{data?.total ?? 0}</span>
         </h2>
         <button className="text-button" onClick={() => onViewAll()}>
           Ver lecturas en curso
@@ -31,22 +31,14 @@ export function ContinueReading({
             <BookCover book={book} small />
             <div className="currently-info">
               <span className="currently-label">LEYENDO AHORA</span>
-              <h3>{book.title}</h3>
-              <p>{book.author}</p>
+              <h3>{book.titulo}</h3>
+              <p>{book.autor_nombre}</p>
               <div className="progress-meta">
                 <span>
-                  {book.format === "Audiolibro"
-                    ? "Progreso de escucha"
-                    : `Página ${book.progress} de ${book.pages}`}
+                  {book.tipo_lectura_nombre === "Audiolibro"
+                    ? `Segundo ${book.segundo_actual ?? 0}`
+                    : `Página ${book.pagina_actual ?? 0}`}
                 </span>
-                <b>{Math.round((book.progress / book.pages) * 100)}%</b>
-              </div>
-              <div className="progress-track">
-                <i
-                  style={{
-                    width: `${(book.progress / book.pages) * 100}%`,
-                  }}
-                />
               </div>
             </div>
             <span className="continue-icon">

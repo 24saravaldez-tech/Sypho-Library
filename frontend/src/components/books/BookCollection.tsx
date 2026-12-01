@@ -10,40 +10,58 @@ import {
   X,
   SlidersHorizontal,
 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { BookCover } from "@/components/BookCover";
 import { Stars } from "@/components/books/Stars";
+import { Link } from "react-router";
 import { useState } from "react";
-//import type { Book } from "@/data/demo";
-//import { useLibrary } from "@/context/LibraryContext";
-import type { Libro } from "@/api/api.types";
+import { useLibrary } from "@/context/LibraryContext";
+import { apiErrorMessage } from "@/api/pagination";
+import type { FiltrosLibros, Libro } from "@/api/api.types";
 import type { LucideIcon } from "lucide-react";
 export function BookCollection({
   books,
   title = "Tus historias",
-  onSelect,
+  onSelect, total, onFiltersChange, loading = false, showStatusFilters = true,
 }: {
   books: Libro[];
+  total?: number;
+  onFiltersChange?: (filters: FiltrosLibros) => void;
+  loading?: boolean;
+  showStatusFilters?: boolean;
   title?: string;
   onSelect: (id: number) => void;
 }) {
- // const { updateBook } = useLibrary();
+
+  const { toggleFavorite, notify, readingTypes, isLoading, isError } = useLibrary();
+  const [savingFavorites, setSavingFavorites] = useState<number[]>([]);
+  async function toggle(id: number) {
+    setSavingFavorites((current) => [...current, id]);
+    try {
+      await toggleFavorite(id);
+    } catch (error) {
+      notify(apiErrorMessage(error));
+    } finally {
+      setSavingFavorites((current) => current.filter((value) => value !== id));
+    }
+  }
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("Todos");
   const [sort, setSort] = useState("recent");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
 
 
-const formatIcons: Record<string, LucideIcon | undefined> = {
-  Físico: BookMarked,
-  Digital: Tablet,
-  Audiolibro: Headphones,
-};
+  const formatIcons: Record<string, LucideIcon | undefined> = {
+    FISICO: BookMarked,
+    DIGITAL: Tablet,
+    AUDIOLIBRO: Headphones,
+  };
 
-  const filtered = books
+  const filtered = onFiltersChange ? books : books
     .filter(
       (b) =>
-        (status === "Todos" || b.estado === status) &&
+        (status === "Todos" || b.estado === ({ Leyendo: "EN_CURSO", Terminado: "TERMINADO", Pendiente: "PENDIENTE", Descontinuado: "ABANDONADO" }[status])) &&
         `${b.titulo} ${b.autor_nombre}`
           .toLocaleLowerCase()
           .includes(query.toLocaleLowerCase()),
@@ -52,14 +70,24 @@ const formatIcons: Record<string, LucideIcon | undefined> = {
       sort === "az"
         ? a.autor_nombre.localeCompare(b.autor_nombre, "es")
         : sort === "rating"
-          ? b.calificacion - a.calificacion
+          ? (b.calificacion ?? 0) - (a.calificacion ?? 0)
           : b.id - a.id,
     );
+  const changeFilters = (text: string, state: string, order: string) => {
+    const estados: Record<string, FiltrosLibros["estado"]> = {
+      Leyendo: "EN_CURSO", Terminado: "TERMINADO", Pendiente: "PENDIENTE", Descontinuado: "ABANDONADO",
+    };
+    onFiltersChange?.({ buscar: text, estado: estados[state],
+      ordenarPor: order === "az" ? "titulo" : order === "rating" ? "calificacion" : "id",
+      orden: order === "az" ? "asc" : "desc" });
+  };
+  if (isLoading) return <p>Cargando biblioteca…</p>;
+  if (isError) return <p role="alert">No se pudo cargar la biblioteca.</p>;
   return (
     <section className="collection-section">
       <div className="section-heading collection-heading">
         <h2>
-          {title} <span>{filtered.length}</span>
+          {title} <span>{total ?? filtered.length}</span>
         </h2>
         <div className="view-switch" aria-label="Vista de la colección">
           <button
@@ -81,13 +109,13 @@ const formatIcons: Record<string, LucideIcon | undefined> = {
         </div>
       </div>
       <div className="collection-toolbar">
-        <div className="status-tabs" aria-label="Filtrar por estado">
+        {showStatusFilters && <div className="status-tabs" aria-label="Filtrar por estado">
           {["Todos", "Leyendo", "Terminado", "Pendiente", "Descontinuado"].map(
             (s) => (
               <button
                 key={s}
                 className={status === s ? "active" : ""}
-                onClick={() => setStatus(s)}
+                onClick={() => { setStatus(s); changeFilters(query, s, sort); }}
                 aria-pressed={status === s}
               >
                 {s === "Terminado"
@@ -100,7 +128,7 @@ const formatIcons: Record<string, LucideIcon | undefined> = {
               </button>
             ),
           )}
-        </div>
+        </div>}
         <div className="collection-tools">
           <label className="search-input">
             <Search size={17} />
@@ -108,13 +136,13 @@ const formatIcons: Record<string, LucideIcon | undefined> = {
               aria-label="Buscar título o autor"
               placeholder="Buscar título o autor…"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setQuery(e.target.value); changeFilters(e.target.value, status, sort); }}
             />
             {query && (
               <button
                 className="icon-button"
                 aria-label="Limpiar búsqueda"
-                onClick={() => setQuery("")}
+                onClick={() => { setQuery(""); changeFilters("", status, sort); }}
               >
                 <X size={14} />
               </button>
@@ -125,7 +153,7 @@ const formatIcons: Record<string, LucideIcon | undefined> = {
             <select
               aria-label="Ordenar libros"
               value={sort}
-              onChange={(e) => setSort(e.target.value)}
+              onChange={(e) => { setSort(e.target.value); changeFilters(query, status, e.target.value); }}
             >
               <option value="recent">Más recientes</option>
               <option value="az">Título: A a Z</option>
@@ -135,10 +163,11 @@ const formatIcons: Record<string, LucideIcon | undefined> = {
           </label>
         </div>
       </div>
-      {filtered.length ? (
+      {loading ? <p>Cargando libros…</p> : filtered.length ? (
         <div className={`book-grid ${layout === "list" ? "book-list" : ""}`}>
           {filtered.map((book) => {
-            const Icon = formatIcons[book.tipo_lectura_nombre] ?? BookMarked;
+            const code = readingTypes.find((type) => type.id === book.tipo_lectura_id)?.codigo ?? "";
+            const Icon = formatIcons[code] ?? BookMarked;
             return (
               <article className="book-card" key={book.id}>
                 <div className="book-cover-wrap">
@@ -149,21 +178,18 @@ const formatIcons: Record<string, LucideIcon | undefined> = {
                   >
                     <BookCover book={book} />
                   </button>
-                  {/* <button
-                    className={`favorite-button ${book.favorite ? "is-favorite" : ""}`}
-                    aria-label={`${book.favorite ? "Quitar de" : "Añadir a"} favoritos: ${book.title}`}
-                    aria-pressed={book.favorite}
-                    onClick={() =>
-                      updateBook(book.id, {
-                        favorite: !book.favorite,
-                      })
-                    }
+                  <button
+                    className={`favorite-button ${book.favorito ? "is-favorite" : ""}`}
+                    aria-label={`${book.favorito ? "Quitar de" : "Añadir a"} favoritos: ${book.titulo}`}
+                    aria-pressed={book.favorito}
+                    disabled={savingFavorites.includes(book.id)}
+                    onClick={() => void toggle(book.id)}
                   >
                     <Heart
                       size={16}
-                      fill={book.favorite ? "currentColor" : "none"}
+                      fill={book.favorito ? "currentColor" : "none"}
                     />
-                  </button> */}
+                  </button>
                   <span className="format-badge">
                     <Icon size={12} />
                     {book.tipo_lectura_nombre}
@@ -182,10 +208,10 @@ const formatIcons: Record<string, LucideIcon | undefined> = {
                   >
                     <h3>{book.titulo}</h3>
                   </button>
-                  <p>{book.autor_nombre}</p>
+                  <p><Link to={`/authors/${book.autor_id}`}>{book.autor_nombre}</Link></p>
                   <div className="book-card-bottom">
-                    {book.calificacion > 0 ? (
-                      <Stars value={book.calificacion} />
+                    {(book.calificacion ?? 0) > 0 ? (
+                      <Stars value={book.calificacion ?? 0} />
                     ) : (
                       <span className="unrated">Aún sin calificar</span>
                     )}
@@ -206,6 +232,7 @@ const formatIcons: Record<string, LucideIcon | undefined> = {
             onClick={() => {
               setQuery("");
               setStatus("Todos");
+              changeFilters("", "Todos", sort);
             }}
           >
             Limpiar filtros

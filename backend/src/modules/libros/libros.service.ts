@@ -58,6 +58,7 @@ export const obtenerTodosLibros = async (
 ) => {
     const {
         titulo,
+        autor_id, buscar, favorito, calificacionMin,
         autor,
         categoria_id,
         tipo_lectura_id,
@@ -72,6 +73,13 @@ export const obtenerTodosLibros = async (
     //(el fliltro que decide su tipado) y yo los recibo ya todos manipulados :)
 
     const where: Prisma.libroWhereInput = {}
+    if (autor_id !== undefined) where.autor_id = autor_id
+    if (favorito !== undefined) where.favorito = favorito
+    if (calificacionMin !== undefined) where.calificacion = { gte: calificacionMin }
+    if (buscar) where.OR = [
+        { titulo: { contains: buscar.trim(), mode: "insensitive" } },
+        { autor: { nombre: { contains: buscar.trim(), mode: "insensitive" } } },
+    ]
     //esta es una cosilla bien interesante: basicamente, Primsa lo genero cuando creo mi modelo. 
     //esto ayuda a que el editor autocomplete lso campos dentro del where
 
@@ -124,21 +132,8 @@ export const obtenerTodosLibros = async (
         }
     }
 
-    //aqui aplica las famosas transacciones: todo o nada. Esto es atomicidad (la A de ACID)
-    //Si no se cumplen libros (), no pasa a total y se detiene. O si no se cunple total (), todo se detiene.
-    //en terminos pokemon: o tienes tus ocho medallas de gimnasio o no entras a la liga Kalos.
-
-    const [libros, total] = await prisma.$transaction([
-        //Es un metodo de prisma para meter varias consultas en una sola transaccion. 
-        //El arreglo funciona asi: le paso las consulta y prisma las ejecuta en el orden 
-        //en que estan dentro del arreglo y devuelve una lista con los resultados en el mismo orden
-
-        //ahora bien, aqui esta el chiste: libros es el resultado de prisma.libro.findMany; 
-        // la transaccion de primsa guarda el resultado en esa primera variable. 
-        // total es el resultado de prisma.libro.count (que no mas cuentra cuantos libros se encontraron)
-
-        // La transaccion solo la use por mero morbo de saber como se usaba xd. 
-
+    // Estas lecturas son independientes y no necesitan reservar una conexión para una transacción.
+    const [libros, total, grupos, calificacion] = await Promise.all([
         prisma.libro.findMany({ //libros
             where, //el objeto where que antes se lleno con todos los datos que queremos filtrar
             //  include: { autor: true }, 
@@ -154,12 +149,22 @@ export const obtenerTodosLibros = async (
             skip: (pagina - 1) * limite, //cuantos registros (libros en este caso) se va a saltar. En sequelize es el equivalente al offset
             take: limite, //take es el limit en sequelize, lo que nos dice de cuantos en cuantos traera los librosS
         }),
-        prisma.libro.count({ where }), //total
-        //esta tambien es una consulta, como findFirst o create, etc. Es un count en sql, osea, una funcion de agrupacion. 
+        prisma.libro.count({ where }),
+        prisma.libro.groupBy({ by: ["estado", "favorito"], _count: { _all: true } }),
+        prisma.libro.aggregate({ where: { calificacion: { gt: 0 } }, _avg: { calificacion: true } }),
     ])
 
     // findMany entrega un arreglo: formateamos cada libro y conservamos la paginacion.
-    return { libros: librosFormateados(libros), total, pagina, limite } //va a retornar los libros encontrados, el total encontrado, la pagina donde se esta y el limite que maneja
+    return {
+        libros: librosFormateados(libros), total, pagina, limite,
+        resumen: {
+            total: grupos.reduce((sum, g) => sum + g._count._all, 0),
+            leyendo: grupos.filter(g => g.estado === "EN_CURSO").reduce((sum, g) => sum + g._count._all, 0),
+            terminados: grupos.filter(g => g.estado === "TERMINADO").reduce((sum, g) => sum + g._count._all, 0),
+            favoritos: grupos.filter(g => g.favorito).reduce((sum, g) => sum + g._count._all, 0),
+            calificacionMedia: calificacion._avg.calificacion,
+        },
+    } //va a retornar los libros encontrados, el total encontrado, la pagina donde se esta y el limite que maneja
 }
 
 
@@ -167,10 +172,6 @@ export const obtenerLibroPOrId = async (id: number) => {
 
     const libro = await prisma.libro.findUnique({
         where: { id: id },
-        omit: {
-            autor_id: true,
-            categoria_id: true,
-        },
         include: {
             autor: {
                 omit: {
@@ -321,6 +322,7 @@ export const actualizarLibro = async (
 
     return libroEditado
 }
+
 
 
 export const eliminarLibro = async (id: number) => {

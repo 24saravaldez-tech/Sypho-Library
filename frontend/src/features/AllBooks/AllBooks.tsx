@@ -7,40 +7,18 @@ import {
   Leaf,
 } from "lucide-react";
 //import { useLibrary } from "@/context/LibraryContext";
-import { BookCollection } from "@/components/books/BookCollection";
+import { PaginatedBooks } from "@/components/books/PaginatedBooks";
+import { useLibrary } from "@/context/LibraryContext";
 import { ContinueReading } from "@/features/ReadingNow/ContinueReading";
-import { useGetAllBooksQuery } from "./api/allBooksApi";
 
 export function AllBooks({ onSelect, onReadingNow }: {
   onSelect: (id: number) => void;
   onReadingNow: () => void;
 }) {
-  // const { books } = useLibrary();
-  const {
-    data: books = [],
-    isLoading,
-    isError,
-  } = useGetAllBooksQuery();
-
+  const { resumen, isLoading, isError } = useLibrary();
   if (isLoading) return <p>Cargando libros…</p>;
   if (isError) return <p>No se pudieron cargar los libros.</p>;
-  // const reading = books
-  //  const reading = books.filter((b) => b.estado === "Leyendo");
-
-  //const finished = books
-  const finished = books.filter((b) => b.estado === "TERMINADO").length;
-
-  // const rated = books
-  const rated = books.filter((b) => b.calificacion > 0);
-
-  const average = books.length
-    ? (rated.reduce((sum, b) => sum + b.calificacion, 0) / rated.length).toFixed(1)
-    : "—";
-
-  //  const average = rated.length
-  // ? (rated.reduce((sum, b) => sum + b.rating, 0) / rated.length).toFixed(1)
-  // : "—";
-  console.log(books)
+  const average = resumen.calificacionMedia?.toFixed(1) ?? "—";
   return (
     <>
       {" "}
@@ -100,19 +78,19 @@ export function AllBooks({ onSelect, onReadingNow }: {
           {
             icon: Library,
             label: "En mi biblioteca",
-            value: books.length,
+            value: resumen.total,
             note: "historias por descubrir",
           },
           {
             icon: BookOpen,
             label: "Leyendo ahora",
-            value: 0,
+            value: resumen.leyendo,
             note: "aventuras en progreso",
           },
           {
             icon: CheckCheck,
             label: "Terminados",
-            value: finished,
+            value: resumen.terminados,
             note: "mundos que ya son tuyos",
           },
           {
@@ -137,7 +115,7 @@ export function AllBooks({ onSelect, onReadingNow }: {
         ))}
       </div>
       <ContinueReading onSelect={onSelect} onViewAll={onReadingNow} />
-      <BookCollection books={books} title="Mi colección" onSelect={onSelect} />
+      <PaginatedBooks title="Mi colección" onSelect={onSelect} />
     </>
   );
 }

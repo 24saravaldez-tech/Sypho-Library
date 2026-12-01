@@ -1,3 +1,4 @@
+import { apiErrorMessage } from "@/api/pagination";
 import { useState, type FormEvent } from "react";
 import { Plus, Feather } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,8 @@ function AuthorFields({
 }) {
   const { addAuthor, notify } = useLibrary();
   const [error, setError] = useState("");
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [saving, setSaving] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name")).trim();
@@ -44,14 +46,17 @@ function AuthorFields({
       setError("Escribe el nombre del autor o autora.");
       return;
     }
-    const author = addAuthor(name, String(data.get("biography")));
-    if (!author) {
-      setError("Este autor ya está en tu catálogo.");
-      return;
+    setSaving(true);
+    try {
+      const author = await addAuthor(name, String(data.get("biography")));
+      onCreated?.(author);
+      onClose();
+      notify(`Autor añadido: ${author.name}.`);
+    } catch (error) {
+      setError(apiErrorMessage(error));
+    } finally {
+      setSaving(false);
     }
-    onCreated?.(author);
-    onClose();
-    notify(`Autor añadido: ${author.name}.`);
   }
   return (
     <form className="reading-form" onSubmit={submit}>
@@ -85,13 +90,13 @@ function AuthorFields({
         </p>
       )}
       <p className="form-hint">
-        Disponible en esta sesión y en el formulario de nueva lectura.
+        Disponible en tu catálogo y en el formulario de nueva lectura.
       </p>
       <div className="dialog-actions">
         <Button type="button" variant="ghost" onClick={onClose}>
           Cancelar
         </Button>
-        <Button type="submit">
+        <Button type="submit" disabled={saving}>
           <Plus size={17} /> Guardar autor
         </Button>
       </div>

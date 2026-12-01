@@ -24,6 +24,10 @@ export type DatosCrearLibro = {
 // Y aqui se pueden marcar campos como opcionales
 export type FiltrosLibros = {
     titulo?: string | undefined
+    autor_id?: number | undefined
+    buscar?: string | undefined
+    favorito?: boolean | undefined
+    calificacionMin?: number | undefined
     autor?: string | undefined
     categoria_id?: number | undefined
     tipo_lectura_id?: number | undefined
@@ -31,7 +35,7 @@ export type FiltrosLibros = {
     anio?: number | undefined
     anioMin?: number | undefined
     anioMax?: number | undefined
-    ordenarPor: "titulo" | "categoria_id" | "anio" //para que no se permitan otros campos de filtros que no sean titulo o anio
+    ordenarPor: "titulo" | "categoria_id" | "anio" | "id" | "calificacion" //para que no se permitan otros campos de filtros que no sean titulo o anio
     //una cosilla interesante de titulo | anio: se le llama 'union de textos exactos'
     orden: "asc" | "desc" //la misma vaina de arriba
     pagina: number
@@ -42,6 +46,8 @@ export type FiltrosLibros = {
 
 
 export type formatoParaLibro = {
+    autor_id: number,
+    categoria_id: number,
     id: number,
     titulo: string,
     anio: number,

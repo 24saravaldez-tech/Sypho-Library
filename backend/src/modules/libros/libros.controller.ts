@@ -42,13 +42,22 @@ export const LibrosController = {
 
     async obtenerTodosLibros(req: Request, res: Response) {
 
-        const pagina = validarNumero(req.query.pagina) ?? 1 //si la validacion si retorna undefined, entonces la pagina sera la primera
-        const limite = validarNumero(req.query.limite) ?? 10 //lo mismo de arriba, pero en ese caso, el limite sera de 10
+        const pagina = Math.max(1, validarNumero(req.query.pagina) ?? 1) //si la validacion si retorna undefined, entonces la pagina sera la primera
+        const limite = Math.min(100, Math.max(1, validarNumero(req.query.limite) ?? 10)) //lo mismo de arriba, pero en ese caso, el limite sera de 10
         const orden = req.query.orden === "desc" ? "desc" : "asc"
-        const ordenarPor = req.query.ordenarPor === "anio" ? "anio" : req.query.ordenarPor === "titulo" ? "titulo" : "categoria_id"
+        const campos = ["titulo", "anio", "categoria_id", "id", "calificacion"] as const
+        const ordenarPor = campos.find(campo => campo === req.query.ordenarPor) ?? "id"
+        const estados = ["PENDIENTE", "EN_CURSO", "TERMINADO", "ABANDONADO"] as const
+        const estado = estados.find(valor => valor === req.query.estado)
 
         const totalLibros = await obtenerTodosLibros({
             titulo: validarTexto(req.query.titulo),
+            buscar: validarTexto(req.query.buscar),
+            autor_id: validarNumero(req.query.autor_id),
+            tipo_lectura_id: validarNumero(req.query.tipo_lectura_id),
+            estado,
+            favorito: req.query.favorito === "true" ? true : req.query.favorito === "false" ? false : undefined,
+            calificacionMin: validarNumero(req.query.calificacionMin),
             anio: validarNumero(req.query.anio),
             anioMin: validarNumero(req.query.anioMin),
             anioMax: validarNumero(req.query.anioMax),

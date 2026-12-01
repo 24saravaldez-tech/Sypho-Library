@@ -8,6 +8,8 @@ import type { formatoParaLibro, formatoParaAutor, formatoParaCategoria, formatoP
 //pero segun la documentacion como es tipado.... primero se debe aclarar que esas propiedades si van a llegar
 
 const librosDTO = (libro: {
+    autor_id: number,
+    categoria_id: number,
     id: number,
     titulo: string,
     descripcion?: string | null,
@@ -31,6 +33,8 @@ const librosDTO = (libro: {
 }) => {
 
     const libroFormateado: formatoParaLibro = {
+        autor_id: libro.autor_id,
+        categoria_id: libro.categoria_id,
         id: libro.id,
         titulo: libro.titulo,
         descripcion: libro.descripcion ? libro.descripcion : null,

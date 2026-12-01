@@ -7,3 +7,6 @@
 
 # Cliente generado por Prisma.
 /backend/generated/prisma/
+
+# Portadas subidas por los usuarios.
+/backend/uploads/

@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { useState } from "react";
 import { UsersRound, Plus, Search, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -5,12 +6,14 @@ import { useLibrary } from "@/context/LibraryContext";
 import { normalizeName, readingCount } from "@/lib/catalog";
 import { AuthorForm } from "./AuthorForm";
 export function Authors() {
-  const { authors, books } = useLibrary();
+  const { authors, isLoading, isError } = useLibrary();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const filtered = authors
     .filter((a) => normalizeName(a.name).includes(normalizeName(query)))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
+  if (isLoading) return <p>Cargando catálogo…</p>;
+  if (isError) return <p role="alert">No se pudo cargar el catálogo.</p>;
   return (
     <>
       <div className="page-heading">
@@ -43,14 +46,14 @@ export function Authors() {
             <span className="catalog-icon">
               <UsersRound size={23} />
             </span>
-            <h2>{author.name}</h2>
+            <h2><Link to={`/authors/${author.id}`}>{author.name}</Link></h2>
             <p>
               {author.biography || "Una voz que forma parte de tu biblioteca."}
             </p>
             <span className="catalog-book-count">
               <BookOpen size={15} />
               {readingCount(
-                books.filter((b) => b.author === author.name).length,
+                author.bookCount ?? 0,
               )}
             </span>
           </article>

@@ -19,6 +19,8 @@ import { Authors } from "@/features/Authors/Authors";
 import { Genres } from "@/features/Genres/Genres";
 import { RegisterReading } from "@/features/RegisterReading/RegisterReading";
 import { BookDetails } from "@/features/BookDetails/BookDetails";
+import { AuthorBooks } from "@/features/Authors/AuthorBooks";
+import { useNavigate, Routes, Route, useMatch } from "react-router";
 
 const readingPages = {
   "Mis lecturas": AllBooks,
@@ -42,9 +44,11 @@ export default function App() {
 function LibraryApp() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [page, setPage] = useState("Mis lecturas");
-  const [newBook, setNewBook] = useState(false);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [newBook, setNewBook] = useState(false);;
   const { openAppearance } = useAppearance();
+  const navigate = useNavigate();
+  const authorRoute = useMatch("/authors/:authorId/*");
+
   if (!loggedIn)
     return (
       <Login onLogin={() => setLoggedIn(true)} onAppearance={openAppearance} />
@@ -52,15 +56,16 @@ function LibraryApp() {
   const ReadingPage = readingPages[page as keyof typeof readingPages];
   return (
     <LibraryLayout
-      page={page}
-      onNavigate={setPage}
+      page={authorRoute ? "Libros del autor" : page}
+      onNavigate={(next) => { setPage(next); navigate("/"); }}
       onLogout={() => {
         setLoggedIn(false);
-        setSelected(null);
         setNewBook(false);
       }}
     >
-      {page === "Autores" ? (
+      {authorRoute ? (
+        <Routes><Route path="/authors/:authorId/*" element={<AuthorBooks />} /></Routes>
+      ) : page === "Autores" ? (
         <Authors />
       ) : page === "Géneros" ? (
         <Genres />
@@ -72,7 +77,7 @@ function LibraryApp() {
           />
           <ReadingPage
             key={page}
-            onSelect={setSelected}
+            onSelect={(id) => navigate(`/books/${id}`)}
             onReadingNow={() => setPage("Leyendo ahora")}
           />
         </>
@@ -80,9 +85,17 @@ function LibraryApp() {
       <RegisterReading
         open={newBook}
         onOpenChange={setNewBook}
-        onSaved={() => setPage("Mis lecturas")}
+        onSaved={() => { setPage("Mis lecturas"); navigate("/"); }}
       />
-      <BookDetails id={selected} onClose={() => setSelected(null)} />
+      <Routes>
+        <Route path="/" element={null} />
+        <Route path="/authors/:authorId" element={null} />
+        <Route path="/authors/:authorId/books/:id" element={<BookDetails onClose={() => navigate(`/authors/${authorRoute?.params.authorId}`)} />} />
+        <Route
+          path="/books/:id"
+          element={<BookDetails onClose={() => navigate("/")} />}
+        />
+      </Routes>
     </LibraryLayout>
   );
 }

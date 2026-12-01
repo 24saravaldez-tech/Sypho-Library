@@ -8,6 +8,7 @@ export type FiltrosAutores = {
     orden: "asc" | "desc"
     pagina: number
     limite: number
+    todos?: boolean
 }
 
 
@@ -17,7 +18,8 @@ export const obtenerTodosAutores = async (filtros: FiltrosAutores) => {
         ordenarPor,
         orden,
         pagina,
-        limite
+        limite,
+        todos
     } = filtros
 
 
@@ -29,15 +31,15 @@ export const obtenerTodosAutores = async (filtros: FiltrosAutores) => {
         }
     }
 
-    const [autores, total] = await prisma.$transaction([
+    const [autores, total] = await Promise.all([
         prisma.autor.findMany({
             where,
             orderBy: [
                 { [ordenarPor]: orden },
                 { id: "asc" }
             ],
-            skip: (pagina - 1) * limite,
-            take: limite,
+            skip: todos ? 0 : (pagina - 1) * limite,
+            ...(todos ? {} : { take: limite }),
             include: { libro: true }
         }),
         prisma.autor.count({ where }),

@@ -9,6 +9,7 @@ export type FiltrosCategorias = {
     orden: "asc" | "desc"
     pagina: number
     limite: number
+    todos?: boolean
 }
 
 
@@ -18,7 +19,8 @@ export const obtenerTodasLasCategorias = async (filtros: FiltrosCategorias) => {
         ordenarPor,
         orden,
         pagina,
-        limite
+        limite,
+        todos
     } = filtros
 
 
@@ -30,15 +32,16 @@ export const obtenerTodasLasCategorias = async (filtros: FiltrosCategorias) => {
         }
     }
 
-    const [categorias, total] = await prisma.$transaction([
+    const [categorias, total] = await Promise.all([
         prisma.categoria.findMany({
+            include: { _count: { select: { libro: true } } },
             where,
             orderBy: [
                 { [ordenarPor]: orden },
                 { id: "asc" }
             ],
-            skip: (pagina - 1) * limite,
-            take: limite,
+            skip: todos ? 0 : (pagina - 1) * limite,
+            ...(todos ? {} : { take: limite }),
         }),
         prisma.categoria.count({ where }),
     ])

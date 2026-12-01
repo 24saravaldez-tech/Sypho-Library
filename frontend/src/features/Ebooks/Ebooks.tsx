@@ -1,7 +1,9 @@
 import { useLibrary } from "@/context/LibraryContext";
-import { BookCollection } from "@/components/books/BookCollection";
+import { PaginatedBooks } from "@/components/books/PaginatedBooks";
 export function Ebooks({ onSelect }: { onSelect: (id: number) => void }) {
-  const { books } = useLibrary();
-  const collection = books.filter((b) => b.format === "Ebook");
-  return <BookCollection books={collection} onSelect={onSelect} />;
+  const { readingTypes } = useLibrary();
+  const typeId = readingTypes.find((type) => type.codigo === "DIGITAL")?.id;
+
+  if (typeId === undefined) return <p>Cargando formato…</p>;
+  return <PaginatedBooks filters={{ tipo_lectura_id: typeId }} onSelect={onSelect} />;
 }

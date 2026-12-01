@@ -22,6 +22,7 @@ export const CategoriasController = {
             orden,
             pagina,
             limite,
+            todos: req.query.todos === "true",
         })
         return res.status(200).json(successResponse(totalAutores, "Se obtuvieron todas las categorias."))
     },

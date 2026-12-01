@@ -5,12 +5,14 @@ import { useLibrary } from "@/context/LibraryContext";
 import { normalizeName, readingCount } from "@/lib/catalog";
 import { GenreForm } from "./GenreForm";
 export function Genres() {
-  const { genres, books } = useLibrary();
+  const { genres, isLoading, isError } = useLibrary();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const filtered = genres
     .filter((g) => normalizeName(g.name).includes(normalizeName(query)))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
+  if (isLoading) return <p>Cargando catálogo…</p>;
+  if (isError) return <p role="alert">No se pudo cargar el catálogo.</p>;
   return (
     <>
       <div className="page-heading">
@@ -50,7 +52,7 @@ export function Genres() {
             </p>
             <span className="catalog-book-count">
               <BookOpen size={15} />
-              {readingCount(books.filter((b) => b.genre === genre.name).length)}
+              {readingCount(genre.bookCount ?? 0)}
             </span>
           </article>
         ))}

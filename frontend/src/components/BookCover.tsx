@@ -1,3 +1,4 @@
+import { coverUrl } from "@/components/books/CoverUpload";
 import type { Libro } from "@/api/api.types";
 
 //import type { Book } from "../data/demo";
@@ -10,9 +11,10 @@ export function BookCover({
 }) {
   return (
     <div
-      className={`book-cover cover-${book.portada_url} ${small ? "cover-small" : ""}`}
+      className={`book-cover ${book.portada_url ? "has-cover-image" : "cover-null"} ${small ? "cover-small" : ""}`}
       aria-label={`Portada de ${book.titulo}`}
     >
+      {book.portada_url && <img className="book-cover-image" src={coverUrl(book.portada_url)} alt="" />}
       <div className="cover-grain" />
       <div className="cover-art">
         <i />
