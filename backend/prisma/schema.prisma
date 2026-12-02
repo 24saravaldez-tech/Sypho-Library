@@ -10,7 +10,7 @@ datasource db {
 model autor {
   id       Int     @id @default(autoincrement())
   nombre   String  @db.VarChar(150)
-  detalles String? @db.VarChar(250)
+  detalles String? @db.VarChar(2000)
   libro    libro[]
 }
 

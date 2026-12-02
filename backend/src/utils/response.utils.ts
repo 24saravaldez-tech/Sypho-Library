@@ -1,4 +1,4 @@
-export const successResponse = (data: any, message: string = "Operación exitosa") => {
+export const successResponse = <T>(data: T, message: string = "Operación exitosa") => {
     return {
         success: true,
         message: message || "Operacion exitosa",

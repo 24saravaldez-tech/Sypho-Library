@@ -26,6 +26,7 @@ const librosDTO = (libro: {
     resena?: string | null,
     portada_url?: string | null,
     creado_en: Date,
+    actualizado_en: Date,
     autor: formatoParaAutor,
     categoria: formatoParaCategoria,
     tipo_lectura: formatoParaTipoLectura,
@@ -50,12 +51,14 @@ const librosDTO = (libro: {
         resena: libro.resena ? libro.resena : null,
         portada_url: libro.portada_url ?? null,
         creado_en: libro.creado_en.toISOString(),
+        actualizado_en: libro.actualizado_en.toISOString(),
         // autor_nombre: libro.autor.nombre,
         //aqui se me dio otro quilombo, pues necesito tipar tambien autores, como venga en objeto
         autor_nombre: libro.autor.nombre,
         autor_detalles: libro.autor.detalles ? libro.autor.detalles : null,
         categoria_nombre: libro.categoria.nombre,
         tipo_lectura_nombre: libro.tipo_lectura.nombre,
+        tipo_lectura_codigo: libro.tipo_lectura.codigo,
         favorito: libro.favorito
     }
 

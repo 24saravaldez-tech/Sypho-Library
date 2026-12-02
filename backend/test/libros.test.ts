@@ -1,7 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../src/lib/prisma.js";
-import { obtenerTodosLibros } from "../src/modules/libros/libros.service.js";
+import { obtenerTodosLibros, obtenerResumenLibros } from "../src/modules/libros/libros.service.js";
 import { obtenerTodosAutores } from "../src/modules/autores/autores.service.js";
 import { obtenerTodasLasCategorias } from "../src/modules/categorias/categorias.service.js";
 import { imageExtension } from "../src/modules/libros/libros.cover.js";
@@ -14,7 +14,7 @@ function replaceMethod(target: object, name: string, replacement: unknown) {
 }
 afterEach(() => { for (const undo of restore.splice(0).reverse()) undo(); });
 
-test("filtra por el ID exacto del autor antes de paginar y conserva el resumen global", async () => {
+test("filtra por el ID exacto del autor antes de paginar y consulta el resumen global por separado", async () => {
     let options: Record<string, unknown> = {};
     replaceMethod(prisma.libro, "findMany", async (args: Record<string, unknown>) => { options = args; return []; });
     replaceMethod(prisma.libro, "count", async () => 21);
@@ -35,11 +35,12 @@ test("filtra por el ID exacto del autor antes de paginar y conserva el resumen g
         OR: [
             { titulo: { contains: "cuento", mode: "insensitive" } },
             { autor: { nombre: { contains: "cuento", mode: "insensitive" } } },
+            { tipo_lectura: { nombre: { contains: "cuento", mode: "insensitive" } } },
         ],
     });
     assert.equal(result.total, 21);
     assert.equal(result.pagina, 2);
-    assert.deepEqual(result.resumen, { total: 5, leyendo: 2, terminados: 3, favoritos: 2, calificacionMedia: 4.5 });
+    assert.deepEqual(await obtenerResumenLibros(), { total: 5, leyendo: 2, terminados: 3, favoritos: 2, calificacionMedia: 4.5 });
 });
 
 test("solo acepta firmas PNG, JPEG y WebP para las portadas", () => {

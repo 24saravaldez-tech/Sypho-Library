@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import type { NextFunction, Request, Response } from "express"
 import { AppError } from "../utils/erroresPersonalizados.js"
 import { errorResponse } from "../utils/response.utils.js"
@@ -5,7 +6,7 @@ import { Prisma } from "../../generated/prisma/client.js"
 
 export const manejarErrores = (
     error: unknown,
-    req: Request,
+    _req: Request,
     res: Response,
     next: NextFunction) => {
 
@@ -15,6 +16,11 @@ export const manejarErrores = (
 
     if (typeof error === "object" && error !== null && "type" in error && error.type === "entity.too.large") {
         return res.status(413).json(errorResponse("La imagen no puede superar los 5 MB."))
+    }
+
+    if (error instanceof ZodError) {
+        const errors = error.issues.map(issue => ({ campo: issue.path.join("."), mensaje: issue.message }));
+        return res.status(400).json({ success: false, message: errors[0]?.mensaje ?? "Datos inválidos.", errors });
     }
 
     //personalizado

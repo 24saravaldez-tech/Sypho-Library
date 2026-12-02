@@ -9,7 +9,7 @@ export type FiltrosCategorias = {
     orden: "asc" | "desc"
     pagina: number
     limite: number
-    todos?: boolean
+    todos?: boolean | undefined
 }
 
 
@@ -98,11 +98,8 @@ export const actualizarCategoria = async (
     id: number,
     nombre: string,
 ) => {
-    const buscarCategoria = await obtenerCategoriaPorId(id)
+    await obtenerCategoriaPorId(id)
 
-    if (buscarCategoria.data === null) {
-        throw new ErrorNoEncontrado("No se encontro la categoria que quieres editar")
-    }
 
     const existe = await obtenerCategoriaPorCoincidencia(nombre)
 
@@ -123,11 +120,8 @@ export const actualizarCategoria = async (
 
 export const eliminarCategoria = async (id: number) => {
 
-    const categoriaAEliminar = await obtenerCategoriaPorId(id)
+    await obtenerCategoriaPorId(id)
 
-    if (categoriaAEliminar.data === null) {
-        throw new ErrorNoEncontrado("No se encontró la categoria que desea eliminar.")
-    }
 
     const libros = await prisma.libro.count({ where: { categoria_id: id } })
 

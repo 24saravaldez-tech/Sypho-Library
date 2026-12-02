@@ -1,24 +1,8 @@
-import type { EstadoLectura } from "../../../generated/prisma/enums.js"
-
-export type SeguimientoLibro = {
-    tipo_lectura_id?: number
-    estado?: EstadoLectura
-    inicio_lectura?: Date | null
-    fin_lectura?: Date | null
-    calificacion?: number | null
-    pagina_actual?: number | null
-    segundo_actual?: number | null
-    resena?: string | null
-    portada_url?: string | null
-}
-
-export type DatosCrearLibro = {
-    titulo: string
-    anio: number
-    descripcion: string | null
-    autor_id: number
-    categoria_id: number
-} & SeguimientoLibro
+import type { EstadoLectura } from "../../../generated/prisma/enums.js";
+import type { z } from "zod";
+import type { crearLibroSchema, actualizarLibroSchema } from "../../validation/schemas.js";
+export type DatosCrearLibro = z.output<typeof crearLibroSchema>;
+export type DatosActualizarLibro = z.output<typeof actualizarLibroSchema>;
 
 // FiltrosLibros es un tipo o INTERFACE que es la descripcion de como deber ser un objeto en concreto. 
 // Y aqui se pueden marcar campos como opcionales
@@ -31,6 +15,8 @@ export type FiltrosLibros = {
     autor?: string | undefined
     categoria_id?: number | undefined
     tipo_lectura_id?: number | undefined
+    tipo_lectura_nombre?: string | undefined
+    tipo_lectura_codigo?: string | undefined
     estado?: EstadoLectura | undefined
     anio?: number | undefined
     anioMin?: number | undefined
@@ -62,10 +48,12 @@ export type formatoParaLibro = {
     resena?: string | null,
     portada_url?: string | null,
     creado_en: string,
+    actualizado_en: string,
     autor_nombre: string,
     autor_detalles?: string | null,
     categoria_nombre: string,
     tipo_lectura_nombre: string,
+    tipo_lectura_codigo: string,
     favorito: boolean;
 }
 
@@ -79,5 +67,6 @@ export type formatoParaCategoria = {
 }
 
 export type formatoParaTipoLectura = {
+    codigo: string,
     nombre: string
 }

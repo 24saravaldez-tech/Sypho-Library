@@ -23,7 +23,7 @@ app.use('/api/sypho-library/authors', AutoresRouter)
 app.use('/api/sypho-library/categories', CategoriasRouter)
 
 // Es un catalogo chiquito. Se llena en la migracion y aqui solo lo consultamos.
-app.get('/api/sypho-library/reading-types', async (req, res) => {
+app.get('/api/sypho-library/reading-types', async (_req, res) => {
     const tipos = await prisma.tipo_lectura.findMany({ orderBy: { id: "asc" } })
     return res.json({ success: true, message: "Tipos de lectura disponibles.", data: tipos })
 })

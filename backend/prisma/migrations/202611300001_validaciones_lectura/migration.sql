@@ -1,0 +1,1 @@
+ALTER TABLE "autor" ALTER COLUMN "detalles" TYPE VARCHAR(2000);

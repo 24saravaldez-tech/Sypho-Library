@@ -1,8 +1,9 @@
-import { Prisma, type EstadoLectura } from "../../../generated/prisma/client.js"
+import { crearLibroSchema, actualizarLibroSchema } from "../../validation/schemas.js";
+import type { Prisma } from "../../../generated/prisma/client.js"
 import { prisma } from "../../lib/prisma.js"
-import { ErrorDuplicado, ErrorNoEncontrado, IdMalFormado } from "../../utils/erroresPersonalizados.js"
+import { ErrorDuplicado, ErrorNoEncontrado } from "../../utils/erroresPersonalizados.js"
 import { librosDTO, librosFormateados } from "./libros.dto.js"
-import type { SeguimientoLibro, DatosCrearLibro, FiltrosLibros } from "./libros.types.js"
+import type { DatosActualizarLibro, DatosCrearLibro, FiltrosLibros } from "./libros.types.js"
 //Aprovechando el curso de Platzi y que por mensa hice mas trabajo del que debia,
 //aplicare una interface para usar query en lugar de hacer un get 
 //por cada tipo de filtro que deseo aplicar, para que no se alargue 
@@ -50,6 +51,7 @@ const comprobarRelaciones = async (
     if (tipo_lectura_id !== null && !tipo) {
         throw new ErrorNoEncontrado("No existe el tipo de lectura que busca.")
     }
+    return tipo;
 }
 
 
@@ -62,6 +64,8 @@ export const obtenerTodosLibros = async (
         autor,
         categoria_id,
         tipo_lectura_id,
+        tipo_lectura_nombre,
+        tipo_lectura_codigo,
         estado,
         anio,
         anioMin,
@@ -79,6 +83,7 @@ export const obtenerTodosLibros = async (
     if (buscar) where.OR = [
         { titulo: { contains: buscar.trim(), mode: "insensitive" } },
         { autor: { nombre: { contains: buscar.trim(), mode: "insensitive" } } },
+        { tipo_lectura: { nombre: { contains: buscar.trim(), mode: 'insensitive' } } }
     ]
     //esta es una cosilla bien interesante: basicamente, Primsa lo genero cuando creo mi modelo. 
     //esto ayuda a que el editor autocomplete lso campos dentro del where
@@ -108,7 +113,14 @@ export const obtenerTodosLibros = async (
         where.categoria_id = categoria_id
     }
 
-    if (tipo_lectura_id !== undefined) {
+    if (tipo_lectura_nombre || tipo_lectura_codigo) {
+        where.tipo_lectura = {
+            ...(tipo_lectura_nombre ? {
+                nombre: { equals: tipo_lectura_nombre.trim(), mode: "insensitive" }
+            } : {}),
+            ...(tipo_lectura_codigo ? { codigo: tipo_lectura_codigo } : {})
+        }
+    } else if (tipo_lectura_id !== undefined) {
         where.tipo_lectura_id = tipo_lectura_id
     }
 
@@ -133,7 +145,7 @@ export const obtenerTodosLibros = async (
     }
 
     // Estas lecturas son independientes y no necesitan reservar una conexión para una transacción.
-    const [libros, total, grupos, calificacion] = await Promise.all([
+    const [libros, total] = await Promise.all([
         prisma.libro.findMany({ //libros
             where, //el objeto where que antes se lleno con todos los datos que queremos filtrar
             //  include: { autor: true }, 
@@ -150,22 +162,25 @@ export const obtenerTodosLibros = async (
             take: limite, //take es el limit en sequelize, lo que nos dice de cuantos en cuantos traera los librosS
         }),
         prisma.libro.count({ where }),
-        prisma.libro.groupBy({ by: ["estado", "favorito"], _count: { _all: true } }),
-        prisma.libro.aggregate({ where: { calificacion: { gt: 0 } }, _avg: { calificacion: true } }),
     ])
 
     // findMany entrega un arreglo: formateamos cada libro y conservamos la paginacion.
-    return {
-        libros: librosFormateados(libros), total, pagina, limite,
-        resumen: {
-            total: grupos.reduce((sum, g) => sum + g._count._all, 0),
-            leyendo: grupos.filter(g => g.estado === "EN_CURSO").reduce((sum, g) => sum + g._count._all, 0),
-            terminados: grupos.filter(g => g.estado === "TERMINADO").reduce((sum, g) => sum + g._count._all, 0),
-            favoritos: grupos.filter(g => g.favorito).reduce((sum, g) => sum + g._count._all, 0),
-            calificacionMedia: calificacion._avg.calificacion,
-        },
-    } //va a retornar los libros encontrados, el total encontrado, la pagina donde se esta y el limite que maneja
+    return { libros: librosFormateados(libros), total, pagina, limite };
 }
+
+export const obtenerResumenLibros = async () => {
+    const [grupos, calificacion] = await Promise.all([
+        prisma.libro.groupBy({ by: ["estado", "favorito"], _count: { _all: true } }),
+        prisma.libro.aggregate({ where: { calificacion: { gt: 0 } }, _avg: { calificacion: true } }),
+    ]);
+    return {
+        total: grupos.reduce((sum, g) => sum + g._count._all, 0),
+        leyendo: grupos.filter(g => g.estado === "EN_CURSO").reduce((sum, g) => sum + g._count._all, 0),
+        terminados: grupos.filter(g => g.estado === "TERMINADO").reduce((sum, g) => sum + g._count._all, 0),
+        favoritos: grupos.filter(g => g.favorito).reduce((sum, g) => sum + g._count._all, 0),
+        calificacionMedia: calificacion._avg.calificacion,
+    };
+};
 
 
 export const obtenerLibroPOrId = async (id: number) => {
@@ -185,7 +200,6 @@ export const obtenerLibroPOrId = async (id: number) => {
             },
             tipo_lectura: {
                 omit: {
-                    codigo: true,
                     id: true
                 }
             }
@@ -217,146 +231,80 @@ const obtenerLibrosPorCoincidencia = async (
 
 }
 
-export const crearLibro = async (
-    datos: DatosCrearLibro
-) => {
-
-    const {
-        titulo,
-        anio,
-        descripcion,
-        autor_id,
-        categoria_id,
-        tipo_lectura_id,
-        estado,
-        inicio_lectura,
-        fin_lectura,
-        calificacion,
-        pagina_actual,
-        segundo_actual,
-        resena,
-        portada_url,
-    } = datos
-
-
-    if (tipo_lectura_id == null) {
-        throw new IdMalFormado("El tipo de lectura es obligatorio para crear un libro.")
+// Los días de seguimiento usan la zona de la biblioteca; los timestamps los maneja Prisma.
+export function normalizarSeguimiento(
+    datos: DatosCrearLibro,
+    anterior?: { estado: string; inicio_lectura: string | null; fin_lectura: string | null },
+    ahora = new Date(),
+) {
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Guatemala", year: "numeric", month: "2-digit", day: "2-digit" }).format(ahora);
+    const resultado = { ...datos, estado: datos.estado ?? "PENDIENTE" };
+    const cambioEstado = !anterior || resultado.estado !== anterior.estado;
+    if (resultado.estado === "PENDIENTE") {
+        resultado.inicio_lectura = null;
+        resultado.fin_lectura = null;
+    } else if (resultado.estado === "EN_CURSO") {
+        resultado.inicio_lectura ??= hoy;
+        resultado.fin_lectura = null;
+    } else if (resultado.estado === "TERMINADO") {
+        resultado.inicio_lectura ??= resultado.fin_lectura ?? hoy;
+        resultado.fin_lectura ??= hoy;
+    } else if (resultado.estado === "ABANDONADO" && cambioEstado) {
+        resultado.fin_lectura = null;
     }
-
-    const tituloLimpio: string = titulo.trim()
-    const descripcionLimpia = descripcion === null ? null : descripcion?.trim()
-
-    const existe = await obtenerLibrosPorCoincidencia(tituloLimpio, anio, autor_id)
-
-    if (existe) {
-        throw new ErrorDuplicado("Ya existe un libro con ese titulo, autor y año de publicacion.")
-    }
-
-    await comprobarRelaciones(autor_id, categoria_id, tipo_lectura_id)
-
-    const nuevoLibro = await prisma.libro.create({
-        data: {
-            titulo: tituloLimpio,
-            anio,
-            descripcion: descripcionLimpia,
-            autor_id,
-            categoria_id,
-            tipo_lectura_id,
-            estado: estado ?? "PENDIENTE",
-            inicio_lectura: inicio_lectura ?? null,
-            fin_lectura: fin_lectura ?? null,
-            calificacion: calificacion ?? null,
-            pagina_actual: pagina_actual ?? null,
-            segundo_actual: segundo_actual ?? null,
-            resena: resena ?? null,
-            portada_url: portada_url ?? null
-        }
-    })
-
-    return nuevoLibro
+    return crearLibroSchema.parse(resultado);
 }
 
-export const actualizarLibro = async (
-    id: number,
-    titulo: string,
-    anio: number,
-    descripcion: string | null,
-    autor_id: number,
-    categoria_id: number,
-    seguimiento: SeguimientoLibro = {}
-) => {
-    const libroAEditarID = await obtenerLibroPOrId(id)
+const fechasParaPrisma = (datos: DatosCrearLibro) => ({
+    titulo: datos.titulo, anio: datos.anio, descripcion: datos.descripcion ?? null,
+    autor_id: datos.autor_id, categoria_id: datos.categoria_id, tipo_lectura_id: datos.tipo_lectura_id,
+    estado: datos.estado ?? "PENDIENTE", calificacion: datos.calificacion ?? null,
+    pagina_actual: datos.pagina_actual ?? null, segundo_actual: datos.segundo_actual ?? null,
+    resena: datos.resena ?? null, portada_url: datos.portada_url ?? null, favorito: datos.favorito ?? false,
+    inicio_lectura: datos.inicio_lectura ? new Date(datos.inicio_lectura + "T00:00:00.000Z") : null,
+    fin_lectura: datos.fin_lectura ? new Date(datos.fin_lectura + "T00:00:00.000Z") : null,
+});
 
-    if (libroAEditarID === null) {
-        throw new ErrorNoEncontrado("No se encontro el libro que quieres editar")
-    }
-
-    const existe = await obtenerLibrosPorCoincidencia(titulo.trim(), anio, autor_id)
-
-
-    if (existe && existe.id !== id) {
-        throw new ErrorDuplicado("Ya existe un libro con ese titulo, autor y año de publicacion.")
-    }
-
-    const tituloLimpio: string = titulo.trim()
-    const descripcionLimpia = descripcion === null ? null : descripcion?.trim()
-
-    const tipoLecturaId =
-        seguimiento.tipo_lectura_id === undefined
-            ? libroAEditarID.tipo_lectura_id
-            : seguimiento.tipo_lectura_id
-
-    await comprobarRelaciones(autor_id, categoria_id, tipoLecturaId)
-
-    const libroEditado = await prisma.libro.update({
-        where: { id: id },
-        data: {
-            titulo: tituloLimpio,
-            anio: anio,
-            descripcion: descripcionLimpia,
-            autor_id: autor_id,
-            categoria_id: categoria_id,
-            ...seguimiento
-        }
-    })
-
-    return libroEditado
+async function prepararLibro(datos: DatosCrearLibro, anterior?: Parameters<typeof normalizarSeguimiento>[1]) {
+    const validado = normalizarSeguimiento(crearLibroSchema.parse(datos), anterior);
+    const tipo = await comprobarRelaciones(validado.autor_id, validado.categoria_id, validado.tipo_lectura_id);
+    // Al cambiar de formato, se limpia el progreso de la unidad que deja de aplicar.
+    if (tipo?.codigo === "AUDIOLIBRO") validado.pagina_actual = null;
+    else validado.segundo_actual = null;
+    return validado;
 }
 
+export const crearLibro = async (datos: DatosCrearLibro) => {
+    const validado = await prepararLibro(datos);
+    if (await obtenerLibrosPorCoincidencia(validado.titulo, validado.anio, validado.autor_id)) {
+        throw new ErrorDuplicado("Ya existe un libro con ese título, autor y año de publicación.");
+    }
+    return prisma.libro.create({ data: fechasParaPrisma(validado) });
+};
 
+export const actualizarLibro = async (id: number, datos: DatosActualizarLibro) => {
+    const cambios = actualizarLibroSchema.parse(datos);
+    const anterior = await obtenerLibroPOrId(id);
+    const combinado = {
+        titulo: anterior.titulo, anio: anterior.anio, descripcion: anterior.descripcion ?? null,
+        autor_id: anterior.autor_id, categoria_id: anterior.categoria_id, tipo_lectura_id: anterior.tipo_lectura_id,
+        estado: anterior.estado as DatosCrearLibro["estado"], inicio_lectura: anterior.inicio_lectura, fin_lectura: anterior.fin_lectura,
+        calificacion: anterior.calificacion, pagina_actual: anterior.pagina_actual, segundo_actual: anterior.segundo_actual ?? null,
+        resena: anterior.resena ?? null, portada_url: anterior.portada_url ?? null, favorito: anterior.favorito,
+        ...cambios,
+    };
+    const validado = await prepararLibro(crearLibroSchema.parse(combinado), anterior);
+    const existe = await obtenerLibrosPorCoincidencia(validado.titulo, validado.anio, validado.autor_id);
+    if (existe && existe.id !== id) throw new ErrorDuplicado("Ya existe un libro con ese título, autor y año de publicación.");
+    return prisma.libro.update({ where: { id }, data: fechasParaPrisma(validado) });
+};
 
 export const eliminarLibro = async (id: number) => {
-
-    const libroEliminar = await obtenerLibroPOrId(id)
-
-    if (libroEliminar === null) {
-        throw new ErrorNoEncontrado("No se encontró el libro que desea eliminar.")
-    }
-
-    const libroEliminado = await prisma.libro.delete({
-        where: { id: id }
-    })
-
-    return libroEliminado
-
-}
-
-
-//tuve que crear un  nuevo enpoint por la cuestion del favorito, ya que para haberlo planeado bien, no pense en esto.
+    await obtenerLibroPOrId(id);
+    return prisma.libro.delete({ where: { id } });
+};
 
 export const marcarFavoritoLibro = async (id: number) => {
-    const buscarLibro = await obtenerLibroPOrId(id)
-
-    if (buscarLibro === null) {
-        throw new ErrorNoEncontrado("No se encontró el libro que desea marcar o desmarcar como favorito.")
-    }
-
-    const libroFavorito = await prisma.libro.update({
-        where: {id: id},
-        data: {
-            favorito: !buscarLibro.favorito
-        }
-    })
-
-    return libroFavorito
-}
+    const libro = await obtenerLibroPOrId(id);
+    return prisma.libro.update({ where: { id }, data: { favorito: !libro.favorito } });
+};

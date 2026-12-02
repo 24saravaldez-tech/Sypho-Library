@@ -8,7 +8,7 @@ export type FiltrosAutores = {
     orden: "asc" | "desc"
     pagina: number
     limite: number
-    todos?: boolean
+    todos?: boolean | undefined
 }
 
 
@@ -40,7 +40,7 @@ export const obtenerTodosAutores = async (filtros: FiltrosAutores) => {
             ],
             skip: todos ? 0 : (pagina - 1) * limite,
             ...(todos ? {} : { take: limite }),
-            include: { libro: true }
+            include: { _count: { select: { libro: true } } }
         }),
         prisma.autor.count({ where }),
     ])
@@ -103,11 +103,8 @@ export const actualizarAutor = async (
     nombre: string,
     detalles: string | null,
 ) => {
-    const buscarAutor = await obtenerAutorPorId(id)
+    await obtenerAutorPorId(id)
 
-    if (buscarAutor.data === null) {
-        throw new ErrorNoEncontrado("No se encontro el autor que quieres editar")
-    }
 
     const existe = await obtenerAutorPorCoincidencia(nombre, detalles)
 
@@ -129,11 +126,8 @@ export const actualizarAutor = async (
 
 export const eliminarAutor = async (id: number) => {
 
-    const autorAEliminar = await obtenerAutorPorId(id)
+    await obtenerAutorPorId(id)
 
-    if (autorAEliminar.data === null) {
-        throw new ErrorNoEncontrado("No se encontró el autor que desea eliminar.")
-    }
 
     //solo verifico que no tenga libros registrados a su nombre
     // porque si lo borro asi, me llevo los libros entre las patas.
